@@ -1,5 +1,7 @@
 # JFK Airport Visibility Estimator
 
+[Open the interactive estimator](https://yash13agrawal.github.io/jfk-visibility-estimator/)
+
 Estimate visibility in miles from five weather readings at New York's JFK Airport. This educational project independently implements the regression task in [PW Skills' Climate-Visibility course repository](https://github.com/PWskills-DataScienceTeam/Climate-Visibility). A Python training script exports a random forest as JSON. The browser runs the trees locally. The optional Flask server also exposes a JSON API and can render the original course form from your own checkout.
 
 ## Run locally

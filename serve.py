@@ -54,9 +54,14 @@ def create_app(course=None):
             return jsonify(error=str(error)), 400
 
     if course:
+        def course_form(context=""):
+            html = render_template("index.html", context=context)
+            # The upstream numeric fields default to integer steps despite decimal pressure.
+            return html.replace('type="number"', 'type="number" step="any" required')
+
         @app.get("/course")
         def original_form():
-            return render_template("index.html")
+            return course_form()
 
         @app.get("/static/css/index_style.css")
         def course_styles():
@@ -67,9 +72,9 @@ def create_app(course=None):
             data = {key: request.form.get(key.lower()) for key in model["features"]}
             try:
                 result = estimate(model, data)
-                return render_template("index.html", context=f"{result:.2f} miles")
+                return course_form(f"{result:.2f} miles")
             except ValueError as error:
-                return render_template("index.html", context=str(error)), 400
+                return course_form(str(error)), 400
 
     @app.get("/<filename>")
     def assets(filename):
