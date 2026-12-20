@@ -1,8 +1,10 @@
 # JFK Airport Visibility Estimator
 
+A personal machine learning project by Yash Agrawal.
+
 [Open the interactive estimator](https://yash13agrawal.github.io/jfk-visibility-estimator/)
 
-Estimate visibility in miles from five weather readings at New York's JFK Airport. This educational project independently implements the regression task in [PW Skills' Climate-Visibility course repository](https://github.com/PWskills-DataScienceTeam/Climate-Visibility). A Python training script exports a random forest as JSON. The browser runs the trees locally. The optional Flask server also exposes a JSON API and can render the original course form from your own checkout.
+Estimate visibility in miles from five weather readings at New York's JFK Airport. A Python training script fits a random forest and exports its decision trees to JSON. The browser uses those trees to calculate estimates. An optional Flask server exposes the same model through a local API.
 
 ## Run locally
 
@@ -14,20 +16,18 @@ python -m http.server 8765 --bind 127.0.0.1 --directory docs
 
 Open <http://127.0.0.1:8765/>. The trained model is included. Try **Drier air**, then **Humid air**. Both set the temperature to 70 °F, the wind to 10 mph from 270°, and the sea-level pressure to 30.10 inHg. Raising humidity from 45% to 98% changes this model's estimate from **10.00 to 4.75 miles**. This illustrates a pattern learned from historical weather. Other combinations can give different results.
 
-## Run Flask and the course form
+## Run the local prediction API
 
 Use this option instead of the static server to enable the local prediction API. From this directory on Windows:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-.\.venv\Scripts\python.exe serve.py --course "..\Climate-Visibility" --port 8765
+.\.venv\Scripts\python.exe serve.py --port 8765
 ```
 
-If the course checkout is elsewhere, supply its path. Omit `--course` to run just the new interface and API. The Flask service binds to loopback. Stop it with Ctrl+C if you started it in a terminal.
+Open <http://127.0.0.1:8765/> to use the estimator. Press Ctrl+C in the terminal to stop the server.
 
-- **/** opens the new estimator.
-- **/course** opens the course project's HTML form when the course path is supplied. Its five fields post to **/predict**, which uses the local trained model and returns the result in the form.
 - **POST /api/predict** accepts the five named inputs and returns `visibility_miles`.
 
 ```powershell
@@ -37,24 +37,24 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/predict -ContentTy
 
 ## How training and evaluation work
 
-1. Read the course CSV and sort observations by time. The five predictors are dry-bulb temperature (°F), relative humidity (%), wind speed (mph), wind direction (degrees), and sea-level pressure (inHg). The target, `VISIBILITY`, is the observed distance.
+1. Read the weather observations from CSV and sort observations by time. The five predictors are dry-bulb temperature (°F), relative humidity (%), wind speed (mph), wind direction (degrees), and sea-level pressure (inHg). The target, `VISIBILITY`, is the observed distance.
 2. Fit 32 decision trees on the earliest **60,066** observations. Splits within each tree group together weather conditions associated with similar visibility. Each leaf stores a mean training visibility.
 3. For a new set of readings, follow the learned splits in each tree, then average the 32 predictions.
-4. Evaluate on **15,017 later observations**, from November 2016 through July 2018. Average absolute error was **1.07 miles**. Always predicting the training mean gave **1.38 miles**. Test R² was **0.082**, so most variation in visibility on later dates remains unexplained. The historical course notebook reports a different evaluation on a random split.
+4. Evaluate on **15,017 later observations**, from November 2016 through July 2018. Average absolute error was **1.07 miles**. Always predicting the training mean gave **1.38 miles**. Test R² was **0.082**, so most variation in visibility on later dates remains unexplained.
 
 Study use only. The estimator predicts visibility for supplied conditions. Use official weather observations and forecasts for aviation decisions.
 
 ## Reproduce the model
 
-Tested with Python 3.10. From a fresh virtual environment:
+Retraining is optional. To reproduce the fitted model, supply the cleaned JFK observations in a CSV with the columns listed below. With Python 3.10 in a fresh virtual environment, replace the example path with the location of your CSV.
 
 ```powershell
 python -m pip install -r requirements-train.txt
-python train.py "..\Climate-Visibility\notebooks\Data\jfk_weather_cleaned.csv"
+python train.py "C:\path\to\jfk_weather_cleaned.csv"
 node check-model.mjs
 ```
 
-Use the dataset in your [course checkout](https://github.com/PWskills-DataScienceTeam/Climate-Visibility/tree/main/notebooks/Data). Model metadata records the CSV checksum, split date, sample counts and metrics. The JavaScript check compares its predictions with 12 scikit-learn outputs from the test set. Training data covers January 2010 through July 2018.
+Required columns are `DATE`, `DRYBULBTEMPF`, `RelativeHumidity`, `WindSpeed`, `WindDirection`, `SeaLevelPressure`, `VISIBILITY`. The training data covers January 2010 through July 2018. Compare the SHA-256 of your CSV with `datasetSha256` in `docs/model.json` to verify that you have the same data. The JavaScript check compares 12 browser predictions with the values from scikit-learn.
 
 ## Deploy the browser app
 

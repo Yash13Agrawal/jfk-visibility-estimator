@@ -1,11 +1,11 @@
-"""Local Flask entry point for the JFK demo; optionally mount the course project's form."""
+"""Serve the JFK visibility estimator and its local prediction API."""
 import argparse
 import json
 import math
 import struct
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, render_template, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_from_directory
 
 DOCS = Path(__file__).resolve().parent / "docs"
 
@@ -33,9 +33,8 @@ def estimate(model, readings):
     return total / len(model["trees"])
 
 
-def create_app(course=None):
-    app = Flask(__name__, static_folder=None,
-                template_folder=str(course / "templates") if course else None)
+def create_app():
+    app = Flask(__name__, static_folder=None)
     model = json.loads((DOCS / "model.json").read_text(encoding="utf8"))
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024
 
@@ -53,29 +52,6 @@ def create_app(course=None):
         except ValueError as error:
             return jsonify(error=str(error)), 400
 
-    if course:
-        def course_form(context=""):
-            html = render_template("index.html", context=context)
-            # The upstream numeric fields default to integer steps despite decimal pressure.
-            return html.replace('type="number"', 'type="number" step="any" required')
-
-        @app.get("/course")
-        def original_form():
-            return course_form()
-
-        @app.get("/static/css/index_style.css")
-        def course_styles():
-            return send_from_directory(course / "static" / "css", "index_style.css")
-
-        @app.post("/predict")
-        def course_prediction():
-            data = {key: request.form.get(key.lower()) for key in model["features"]}
-            try:
-                result = estimate(model, data)
-                return course_form(f"{result:.2f} miles")
-            except ValueError as error:
-                return course_form(str(error)), 400
-
     @app.get("/<filename>")
     def assets(filename):
         if filename not in {"style.css", "app.mjs", "estimator.mjs", "model.json"}:
@@ -89,10 +65,6 @@ def create_app(course=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--course", type=Path, help="Original Climate-Visibility checkout")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    course = args.course.resolve() if args.course else None
-    if course and not (course / "templates" / "index.html").is_file():
-        parser.error("The course directory must contain templates/index.html")
-    create_app(course).run(host="127.0.0.1", port=args.port, debug=False, use_reloader=False)
+    create_app().run(host="127.0.0.1", port=args.port, debug=False, use_reloader=False)
